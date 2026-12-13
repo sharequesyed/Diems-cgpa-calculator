@@ -1,0 +1,1857 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DIEMS Grade Studio — NEP 2020 SGPA & CGPA</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PDF.js for instant on-device MSPM ERP PDF parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <!-- Tesseract.js for on-device screenshot OCR -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Space Grotesk', 'system-ui', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            mint: '#6ee7b7',
+            lavender: '#c4b5fd',
+            skyglow: '#7dd3fc'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --bg-base: #fbfbfd;
+      --glass-bg: rgba(255, 255, 255, 0.84);
+      --glass-border: rgba(15, 23, 42, 0.08);
+      --glass-shadow: 0 10px 28px -10px rgba(15, 23, 42, 0.07);
+    }
+
+    body {
+      background-color: var(--bg-base);
+      font-family: 'Space Grotesk', system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Frosted Liquid-Glass Card Surface (Subject Cards, Grading Scale & HUD) */
+    .liquid-glass {
+      background: var(--glass-bg);
+      backdrop-filter: blur(18px) saturate(165%);
+      -webkit-backdrop-filter: blur(18px) saturate(165%);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+    }
+
+    /* Tactile Spring Micro-Interactions */
+    .spring-card {
+      transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  border-color 0.25s ease,
+                  box-shadow 0.25s ease;
+    }
+    .spring-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .spring-btn {
+      transition: transform 0.26s cubic-bezier(0.34, 1.56, 0.64, 1),
+                  background-color 0.2s ease,
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease;
+    }
+    .spring-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* Staggered Card Entrance */
+    @keyframes springEntrance {
+      0% { opacity: 0; transform: translateY(14px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .animate-spring-in {
+      animation: springEntrance 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    /* Autofill Mint Glow Pulse */
+    @keyframes mintPulse {
+      0% { box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.55), 0 0 22px rgba(110, 231, 183, 0.35); }
+      100% { box-shadow: var(--glass-shadow); }
+    }
+    .autofill-flash {
+      animation: mintPulse 1.4s ease-out;
+    }
+
+    /* Hide native number spinners */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-900 pb-40 relative overflow-x-hidden selection:bg-mint/40 selection:text-emerald-950">
+
+  <!-- Interactive Pastel Dot-Matrix Background -->
+  <canvas id="dotMatrixCanvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+  <!-- Subtle Ambient Pastel Glows -->
+  <div class="fixed -top-32 -left-32 w-96 h-96 rounded-full bg-mint/15 blur-3xl pointer-events-none z-0"></div>
+  <div class="fixed top-1/3 -right-32 w-96 h-96 rounded-full bg-lavender/20 blur-3xl pointer-events-none z-0"></div>
+
+  <!-- Sticky Frosted Top Header with Official DIEMS Crest -->
+  <header class="sticky top-0 z-30 bg-white/80 backdrop-blur-xl border-b border-slate-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <!-- Custom SVG Emblem: MSPM's Deogiri Institute of Engineering & Management Studies -->
+        <svg class="w-11 h-11 sm:w-12 sm:h-12 shrink-0 drop-shadow-xs" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="DIEMS Official Crest">
+          <defs>
+            <path id="topMottoArc" d="M 32,96 A 68,68 0 0,1 168,96" />
+            <path id="ringTitleArc" d="M 42,102 A 58,58 0 1,1 158,102" />
+            <path id="bottomCityArc" d="M 38,158 A 74,74 0 0,0 162,158" />
+          </defs>
+          <!-- Top Motto -->
+          <text fill="#5c1d18" font-size="9.2" font-weight="700" font-family="Space Grotesk, sans-serif" letter-spacing="0.4">
+            <textPath href="#topMottoArc" startOffset="50%" text-anchor="middle">Let Us Rise Above The Rest</textPath>
+          </text>
+          <!-- Outer Laurel Wreath Hints -->
+          <path d="M26 146 C12 118, 12 78, 30 48" stroke="#88281e" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 6" />
+          <path d="M174 146 C188 118, 188 78, 170 48" stroke="#88281e" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 6" />
+          <!-- Golden-Amber Outer Ring -->
+          <circle cx="100" cy="100" r="64" fill="#f7be2c" stroke="#88281e" stroke-width="2" />
+          <!-- Ring Institute Text -->
+          <text fill="#4a1612" font-size="7.1" font-weight="700" font-family="Space Grotesk, sans-serif" letter-spacing="0.2">
+            <textPath href="#ringTitleArc" startOffset="50%" text-anchor="middle">MSPM'S Deogiri Institute of Engineering &amp; Management Studies</textPath>
+          </text>
+          <!-- Inner White Circle & Four Engineering Quadrants -->
+          <circle cx="100" cy="100" r="47" fill="#ffffff" stroke="#88281e" stroke-width="2.5" />
+          <line x1="100" y1="53" x2="100" y2="147" stroke="#88281e" stroke-width="2" />
+          <line x1="53" y1="100" x2="147" y2="100" stroke="#88281e" stroke-width="2" />
+          <!-- Top-Left Quadrant: Civil Building & Bridge -->
+          <rect x="65" y="72" width="11" height="23" fill="#88281e" />
+          <rect x="78" y="78" width="8" height="17" fill="#88281e" />
+          <path d="M84 68 Q91 62 97 68" stroke="#88281e" stroke-width="2.2" fill="none" />
+          <!-- Top-Right Quadrant: Innovation Bulb & Gear -->
+          <circle cx="122" cy="76" r="8" fill="#88281e" />
+          <rect x="119" y="84" width="6" height="5" rx="1" fill="#88281e" />
+          <circle cx="122" cy="76" r="3" fill="#ffffff" />
+          <!-- Bottom-Left Quadrant: Computer & Satellite Dish -->
+          <rect x="64" y="108" width="16" height="11" rx="1.5" stroke="#88281e" stroke-width="2" fill="none" />
+          <line x1="69" y1="122" x2="75" y2="122" stroke="#88281e" stroke-width="2" />
+          <path d="M84 128 Q91 136 96 126" stroke="#88281e" stroke-width="2.4" fill="none" />
+          <!-- Bottom-Right Quadrant: Management Gear & Figure -->
+          <circle cx="123" cy="121" r="10" stroke="#88281e" stroke-width="2.5" stroke-dasharray="4 2" fill="none" />
+          <circle cx="123" cy="118" r="3" fill="#88281e" />
+          <path d="M117 127 C117 123, 129 123, 129 127" fill="#88281e" />
+          <!-- Center Circle: Devgiri Fort Silhouette -->
+          <circle cx="100" cy="100" r="20" fill="#ffffff" stroke="#88281e" stroke-width="2.5" />
+          <path d="M83 108 L86 96 L94 94 L98 87 L105 87 L108 95 L116 100 L117 108 Z" fill="#88281e" />
+          <rect x="84" y="107" width="32" height="4" fill="#88281e" />
+          <!-- Bottom Maroon Banner Ribbon -->
+          <path d="M22 162 L44 156 L44 172 L22 178 L28 170 Z" fill="#731f17" />
+          <path d="M178 162 L156 156 L156 172 L178 178 L172 170 Z" fill="#731f17" />
+          <path d="M36 154 Q100 144 164 154 L160 172 Q100 162 40 172 Z" fill="#88281e" />
+          <text x="100" y="164" fill="#ffffff" font-size="9.5" font-weight="700" font-family="Space Grotesk, sans-serif" text-anchor="middle">An Autonomous Institute</text>
+          <!-- City & Year -->
+          <text x="100" y="183" fill="#4a1612" font-size="8.2" font-weight="700" font-family="Space Grotesk, sans-serif" text-anchor="middle">Chhatrapati Sambhajinagar</text>
+          <text x="100" y="193" fill="#4a1612" font-size="8.2" font-weight="700" font-family="Space Grotesk, sans-serif" text-anchor="middle">EST. 2009</text>
+        </svg>
+
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base sm:text-lg tracking-tight text-slate-950 truncate">DIEMS Grade Studio</h1>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-500/15 text-emerald-800 border border-emerald-500/30">NEP-2020</span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-500 truncate">MSPM's Deogiri Institute · Chhatrapati Sambhajinagar</p>
+        </div>
+      </div>
+
+      <!-- Header Controls: Target Planner & Prominent Clear Reset -->
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="targetModeBtn" onclick="toggleTargetMode()" class="spring-btn px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-violet-50 border border-slate-200/90 hover:border-violet-300 text-slate-800 flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-3.5 h-3.5 text-violet-600" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span class="hidden sm:inline">Target SGPA</span>
+          <span class="sm:hidden">Target</span>
+        </button>
+
+        <button onclick="resetAllMarks(true)" class="spring-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-xs flex items-center gap-1.5 cursor-pointer" title="Clear all entered marks">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+          </svg>
+          <span>Reset All</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
+
+    <!-- Open, Un-Carded MSPM ERP Result Auto-Fill Strip -->
+    <section id="dropzone" class="pb-6 border-b border-slate-200/90 transition-colors">
+      <!-- Three separate file inputs so mobile Android/iOS opens document picker reliably -->
+      <input type="file" id="pdfFileInput" accept=".pdf,application/pdf" class="hidden" onchange="handleFileUpload(event, 'pdf')" />
+      <input type="file" id="imageFileInput" accept="image/*" class="hidden" onchange="handleFileUpload(event, 'image')" />
+      <input type="file" id="anyFileInput" class="hidden" onchange="handleFileUpload(event, 'auto')" />
+
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span class="text-[11px] font-mono font-semibold uppercase tracking-widest text-emerald-700">Client-Side MSPM ERP Parser</span>
+          </div>
+          <h2 class="font-bold text-lg sm:text-xl tracking-tight text-slate-950">Auto-Fill from Provisional Result PDF or Screenshot</h2>
+          <p class="text-xs sm:text-sm text-slate-600">
+            Sums <span class="font-mono font-medium text-slate-900">CA1 + MSE + CA2</span> into Internal (/40), maps electives, and detects HMM/DM automatically.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+          <button onclick="document.getElementById('pdfFileInput').click()" class="spring-btn px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-semibold text-xs shadow-xs flex items-center gap-2 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9z" />
+            </svg>
+            <span>Upload PDF</span>
+          </button>
+
+          <button onclick="document.getElementById('imageFileInput').click()" class="spring-btn px-3.5 py-2.5 rounded-xl bg-white hover:bg-violet-50 border border-slate-200 hover:border-violet-300 text-slate-800 font-semibold text-xs flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4 text-violet-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+            </svg>
+            <span>Screenshot</span>
+          </button>
+
+          <button onclick="document.getElementById('anyFileInput').click()" class="spring-btn px-3.5 py-2.5 rounded-xl bg-white hover:bg-sky-50 border border-slate-200 hover:border-sky-300 text-slate-700 font-semibold text-xs flex items-center gap-1.5 cursor-pointer" title="Open Android/iOS Document Manager">
+            <span>Browse Files</span>
+          </button>
+
+          <button onclick="loadSampleResult()" class="spring-btn px-3.5 py-2.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-800 border border-sky-500/30 font-mono font-semibold text-xs cursor-pointer">
+            Sample SY CSE
+          </button>
+        </div>
+      </div>
+
+      <!-- Parsing Status Banner -->
+      <div id="importStatusBanner" class="hidden mt-4 pt-3 border-t border-slate-200/80 flex items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <span id="importStatusDot" class="w-2 h-2 rounded-full bg-emerald-500"></span>
+          <span id="importStatusText" class="font-medium text-slate-800"></span>
+        </div>
+        <button onclick="clearImportedMeta()" class="text-slate-500 hover:text-slate-900 font-mono text-[11px] cursor-pointer">Dismiss</button>
+      </div>
+    </section>
+
+    <!-- Open Target SGPA Reverse Planner Strip -->
+    <section id="targetDrawer" class="hidden pb-5 border-b border-violet-200">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h3 class="font-bold text-base text-violet-700">Target SGPA Reverse Planner</h3>
+          <p class="text-xs text-slate-600 mt-0.5">Enter your Internal marks first, then set your goal SGPA to see minimum ESE marks needed.</p>
+        </div>
+        <div class="flex items-center gap-2.5">
+          <label for="targetSgpaInput" class="text-xs font-mono font-semibold text-slate-700">Goal SGPA:</label>
+          <input id="targetSgpaInput" type="number" step="0.01" min="4" max="10" value="9.00" oninput="renderSubjects()" class="w-24 px-3 py-1.5 rounded-xl font-mono font-bold text-sm text-center bg-white border border-violet-300 focus:outline-none focus:ring-2 focus:ring-violet-400" />
+        </div>
+      </div>
+      <div id="targetSummaryText" class="mt-2.5 text-xs font-medium text-violet-700"></div>
+    </section>
+
+    <!-- Open, Un-Carded Branch, Semester, Track & Saved Semesters Controls -->
+    <section class="pb-6 border-b border-slate-200/90 space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
+        <!-- Branch Selector -->
+        <div class="md:col-span-5">
+          <label class="block text-[10px] font-mono font-semibold uppercase tracking-widest text-slate-500 mb-2">Department</label>
+          <div class="grid grid-cols-5 gap-1 p-1 rounded-xl bg-slate-200/70">
+            <button data-branch="CSE" onclick="setBranch('CSE')" class="branch-btn py-1.5 rounded-lg text-xs font-semibold transition">CSE</button>
+            <button data-branch="AIML" onclick="setBranch('AIML')" class="branch-btn py-1.5 rounded-lg text-xs font-semibold transition">AIML</button>
+            <button data-branch="ENTC" onclick="setBranch('ENTC')" class="branch-btn py-1.5 rounded-lg text-xs font-semibold transition">E&amp;TC</button>
+            <button data-branch="MECH" onclick="setBranch('MECH')" class="branch-btn py-1.5 rounded-lg text-xs font-semibold transition">Mech</button>
+            <button data-branch="CIVIL" onclick="setBranch('CIVIL')" class="branch-btn py-1.5 rounded-lg text-xs font-semibold transition">Civil</button>
+          </div>
+        </div>
+
+        <!-- Semester Selector -->
+        <div class="md:col-span-4">
+          <label class="block text-[10px] font-mono font-semibold uppercase tracking-widest text-slate-500 mb-2">Semester (FY &amp; SY)</label>
+          <div class="grid grid-cols-4 gap-1 p-1 rounded-xl bg-slate-200/70">
+            <button data-sem="1" onclick="setSemester(1)" class="sem-btn py-1.5 rounded-lg text-xs font-semibold transition">Sem I</button>
+            <button data-sem="2" onclick="setSemester(2)" class="sem-btn py-1.5 rounded-lg text-xs font-semibold transition">Sem II</button>
+            <button data-sem="3" onclick="setSemester(3)" class="sem-btn py-1.5 rounded-lg text-xs font-semibold transition">Sem III</button>
+            <button data-sem="4" onclick="setSemester(4)" class="sem-btn py-1.5 rounded-lg text-xs font-semibold transition">Sem IV</button>
+          </div>
+        </div>
+
+        <!-- Save Semester & Clear Current Marks -->
+        <div class="md:col-span-3 flex items-center justify-start md:justify-end gap-2">
+          <button onclick="resetAllMarks(true)" class="spring-btn px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-xs cursor-pointer">
+            Clear Marks
+          </button>
+          <button onclick="saveSemesterSnapshot()" class="spring-btn px-4 py-2 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 text-sky-800 border border-sky-500/35 font-semibold text-xs flex items-center gap-1.5 cursor-pointer">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17.593 3.322c1.1.128 1.907 1.077 1.907 2.185V21L12 17.25 4.5 21V5.507c0-1.108.806-2.057 1.907-2.185a48.507 48.507 0 0111.186 0z" />
+            </svg>
+            <span>Save Sem</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Second Year Track Selector (HMM / DM) -->
+      <div id="trackControlRow" class="hidden pt-3.5 border-t border-slate-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <span class="text-xs font-semibold text-slate-900">Second Year Track</span>
+          <p class="text-[11px] text-slate-500">Select <strong>Major + MDM Only</strong> if you are not enrolled in HMM or DM.</p>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-slate-200/70 self-start sm:self-auto">
+          <button data-track="NONE" onclick="setTrack('NONE')" class="track-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Major + MDM Only</button>
+          <button data-track="HMM" onclick="setTrack('HMM')" class="track-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Honours (HMM)</button>
+          <button data-track="DM" onclick="setTrack('DM')" class="track-btn px-3 py-1.5 rounded-lg text-xs font-semibold transition">Double Minor (DM)</button>
+        </div>
+      </div>
+
+      <!-- Saved Semesters CGPA Locker -->
+      <div class="pt-3 border-t border-slate-200/70 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2" id="savedSemChips"></div>
+        <div class="text-[11px] font-mono text-slate-500" id="creditSummaryBadge">23 Credits Active</div>
+      </div>
+    </section>
+
+    <!-- Subject Marks Section (Kept inside Liquid-Glass Cards) -->
+    <section>
+      <div class="flex items-center justify-between mb-3.5">
+        <h3 class="font-bold text-base sm:text-lg text-slate-950">Course Marks</h3>
+        <span class="text-[11px] font-mono text-slate-500">Theory: Int /40 + ESE /60 · Lab: /50</span>
+      </div>
+      <div id="subjectsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- DIEMS Grading Scale Reference (Kept inside Liquid-Glass Card) -->
+    <section class="liquid-glass rounded-2xl p-4 sm:p-5 text-xs text-slate-600">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <span class="font-bold text-slate-950">DIEMS NEP-2020 Grading System</span>
+        <span class="font-mono text-[11px] text-slate-500">Passing: Int ≥ 16/40 &amp; ESE ≥ 24/60 · Lab ≥ 20/50</span>
+      </div>
+      <div class="flex flex-wrap gap-2 font-mono text-[11px]">
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-800 border border-emerald-500/25">86–100: A+ (10)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-800 border border-sky-500/25">76–85: A (9)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-800 border border-violet-500/25">66–75: B+ (8)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-slate-500/10 text-slate-700 border border-slate-500/20">56–65: B (7)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-800 border border-amber-500/25">46–55: C+ (6)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-orange-500/15 text-orange-800 border border-orange-500/25">40–45: C (5)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-800 border border-rose-500/25">&lt;40 / Fail: F (0)</span>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Floating Frosted HUD -->
+  <div class="fixed bottom-11 sm:bottom-6 left-0 right-0 z-40 px-3 sm:px-6 pointer-events-none">
+    <div class="max-w-3xl mx-auto pointer-events-auto rounded-2xl liquid-glass px-4 sm:px-6 py-3 flex items-center justify-between gap-3 border border-slate-200/90">
+      <div class="flex items-center gap-4 sm:gap-7">
+        <!-- Live SGPA -->
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">Sem <span id="hudSemLabel">III</span> SGPA</span>
+            <span id="hudBacklogBadge" class="hidden px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-500/15 text-rose-700">BACKLOG</span>
+          </div>
+          <div id="hudSgpa" class="font-mono font-bold text-2xl sm:text-3xl tracking-tight text-emerald-600 leading-none mt-0.5">0.00</div>
+        </div>
+
+        <div class="h-8 w-px bg-slate-200"></div>
+
+        <!-- Cumulative CGPA -->
+        <div>
+          <span class="block text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">CGPA</span>
+          <div id="hudCgpa" class="font-mono font-bold text-lg sm:text-xl text-violet-600 leading-none mt-1">0.00</div>
+        </div>
+
+        <!-- Percentage -->
+        <div>
+          <span class="block text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">Percent</span>
+          <div id="hudPercent" class="font-mono font-semibold text-sm sm:text-base text-sky-700 leading-none mt-1.5">0.0%</div>
+        </div>
+
+        <!-- Credits -->
+        <div class="hidden md:block">
+          <span class="block text-[10px] font-mono font-bold uppercase tracking-wider text-slate-500">Credits</span>
+          <div id="hudCredits" class="font-mono font-semibold text-sm text-slate-700 leading-none mt-1.5">0 / 23</div>
+        </div>
+      </div>
+
+      <!-- Download PNG Share Card -->
+      <button onclick="downloadResultCard()" class="spring-btn px-3.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-mint via-skyglow to-lavender text-slate-950 font-bold text-xs flex items-center gap-1.5 shrink-0 shadow-xs cursor-pointer">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+        </svg>
+        <span>Share Card</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Fixed Bottom-Right Attribution Pill -->
+  <a href="https://instagram.com/shareque_009" target="_blank" rel="noopener noreferrer" class="spring-btn fixed bottom-2.5 right-3.5 z-50 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono liquid-glass text-slate-600 hover:text-slate-950 hover:border-emerald-400">
+    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+    <span>built by <strong class="text-slate-950">@shareque</strong></span>
+  </a>
+
+  <!-- Hidden Canvas for Generating Shareable PNG Result Card -->
+  <canvas id="shareCanvas" width="1080" height="1350" class="hidden"></canvas>
+
+  <!-- Floating Toast with Undo -->
+  <div id="toast" class="fixed top-20 right-4 z-50 max-w-sm px-4 py-2.5 rounded-xl liquid-glass text-xs font-mono font-semibold text-slate-900 shadow-lg opacity-0 pointer-events-none transition-all duration-300 translate-y-2 flex items-center gap-3">
+    <span id="toastMessage"></span>
+    <button id="toastUndoBtn" onclick="undoLastReset()" class="hidden px-2.5 py-0.5 rounded-lg bg-emerald-500 text-white text-[11px] font-bold cursor-pointer">Undo</button>
+  </div>
+
+  <script>
+    // Configure PDF.js Worker
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // =========================================================================
+    // 0. INTERACTIVE PASTEL DOT-MATRIX BACKGROUND (LIGHT THEME PORTFOLIO STYLE)
+    // =========================================================================
+    (function initDotMatrix() {
+      const canvas = document.getElementById('dotMatrixCanvas');
+      const ctx = canvas.getContext('2d');
+      let width = 0, height = 0, dpr = 1;
+      const pointer = { x: -9999, y: -9999, active: false };
+      const spacing = 26;
+      const influenceRadius = 175;
+
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = width * dpr;
+        canvas.height = height * dpr;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      window.addEventListener('resize', resize);
+      window.addEventListener('mousemove', e => {
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+      }, { passive: true });
+      window.addEventListener('touchmove', e => {
+        if (e.touches && e.touches[0]) {
+          pointer.x = e.touches[0].clientX;
+          pointer.y = e.touches[0].clientY;
+          pointer.active = true;
+        }
+      }, { passive: true });
+      window.addEventListener('mouseleave', () => { pointer.active = false; });
+
+      function draw() {
+        ctx.clearRect(0, 0, width, height);
+        const cols = Math.ceil(width / spacing) + 1;
+        const rows = Math.ceil(height / spacing) + 1;
+
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            const x = c * spacing;
+            const y = r * spacing;
+            const dx = x - pointer.x;
+            const dy = y - pointer.y;
+            const dist = Math.hypot(dx, dy);
+
+            let radius = 1.25;
+            if (pointer.active && dist < influenceRadius) {
+              const t = 1 - dist / influenceRadius;
+              const ease = t * t * (3 - 2 * t);
+              radius = 1.25 + ease * 2.4;
+
+              const angle = Math.atan2(dy, dx);
+              const wave = (Math.sin(angle * 2) + 1) * 0.5;
+              if (wave < 0.34) {
+                ctx.fillStyle = `rgba(16, 185, 129, ${0.28 + ease * 0.6})`;
+              } else if (wave < 0.68) {
+                ctx.fillStyle = `rgba(139, 92, 246, ${0.26 + ease * 0.55})`;
+              } else {
+                ctx.fillStyle = `rgba(14, 165, 233, ${0.26 + ease * 0.55})`;
+              }
+            } else {
+              ctx.fillStyle = 'rgba(100, 116, 139, 0.16)';
+            }
+
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        requestAnimationFrame(draw);
+      }
+
+      resize();
+      draw();
+    })();
+
+    // =========================================================================
+    // 1. DIEMS NEP-2020 CURRICULUM DATABASE (ALL 5 BRANCHES, SEMESTERS I - IV)
+    // =========================================================================
+    const FY_GROUP_A = {
+      1: [
+        { code: 'CK251001', name: 'Engineering Mathematics I', credits: 4, type: 'theory', tag: 'BSC' },
+        { code: 'CK251002', name: 'Applied Science I', credits: 3, type: 'theory', tag: 'BSC' },
+        { code: 'GE251101', name: 'Engineering Graphics', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'GE251102', name: 'Basic Electronics & Electrical Engg.', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'GE251701', name: 'Modern Indian Language I', credits: 2, type: 'theory', tag: 'AEC' },
+        { code: 'CK251003', name: 'Applied Science I Lab', credits: 1, type: 'lab', tag: 'BSC' },
+        { code: 'GE251103', name: 'Engineering Graphics Lab', credits: 1, type: 'lab', tag: 'ESC' },
+        { code: 'CK251104', name: 'Workshop Practices', credits: 1, type: 'lab', tag: 'SEC' },
+        { code: 'GE251902', name: 'Sports', credits: 1, type: 'lab', tag: 'CCA' },
+        { code: 'GE251801', name: 'PBL: Design Thinking / Exploration Lab', credits: 1, type: 'lab', tag: 'ELC' },
+        { code: 'GE251601', name: 'Professional Development I', credits: 1, type: 'lab', tag: 'SEC' },
+        { code: 'GE251804', name: 'Do It Yourself II (Audit)', credits: 0, type: 'lab', tag: 'AU', audit: true }
+      ],
+      2: [
+        { code: 'CK252004', name: 'Engineering Mathematics II', credits: 3, type: 'theory', tag: 'BSC' },
+        { code: 'CK252005', name: 'Applied Science II', credits: 3, type: 'theory', tag: 'BSC' },
+        { code: 'CK252105', name: 'Programming for Problem Solving', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'CK252106', name: 'Engineering Mechanics', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'CS252201', name: 'IT Workshop / Computer Fundamentals', credits: 2, type: 'theory', tag: 'PCC' },
+        { code: 'GE252702', name: 'Indian Knowledge System', credits: 2, type: 'theory', tag: 'IKS' },
+        { code: 'CK252006', name: 'Applied Science II Lab', credits: 1, type: 'lab', tag: 'BSC' },
+        { code: 'CK252107', name: 'Programming for Problem Solving Lab', credits: 1, type: 'lab', tag: 'ESC' },
+        { code: 'GE252901', name: 'NSS', credits: 1, type: 'lab', tag: 'CCA' },
+        { code: 'GE252803', name: 'PBL: Engg. Exploration / Design Lab', credits: 1, type: 'lab', tag: 'ELC' },
+        { code: 'GE252602', name: 'Professional Development II', credits: 1, type: 'lab', tag: 'SEC' },
+        { code: 'GE252802', name: 'Do It Yourself I (Audit)', credits: 0, type: 'lab', tag: 'AU', audit: true }
+      ]
+    };
+
+    const FY_GROUP_B = {
+      1: [
+        { code: 'NT251001', name: 'Linear Algebra & Differential Calculus', credits: 4, type: 'theory', tag: 'BSC' },
+        { code: 'NT251002', name: 'Applied Science II', credits: 3, type: 'theory', tag: 'BSC' },
+        { code: 'GE251101', name: 'Engineering Graphics', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'NT251105', name: 'Programming for Problem Solving', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'GE251701', name: 'Modern Indian Language I', credits: 2, type: 'theory', tag: 'AEC' },
+        { code: 'NT251003', name: 'Applied Science II Lab', credits: 1, type: 'lab', tag: 'BSC' },
+        { code: 'GE251103', name: 'Engineering Graphics Lab', credits: 1, type: 'lab', tag: 'ESC' },
+        { code: 'NT251107', name: 'Programming for Problem Solving Lab', credits: 1, type: 'lab', tag: 'ESC' },
+        { code: 'GE251902', name: 'Sports', credits: 1, type: 'lab', tag: 'CCA' },
+        { code: 'GE251801', name: 'PBL: Design Thinking Lab', credits: 1, type: 'lab', tag: 'ELC' },
+        { code: 'GE251601', name: 'Professional Development I', credits: 1, type: 'lab', tag: 'SEC' },
+        { code: 'GE251804', name: 'Do It Yourself II (Audit)', credits: 0, type: 'lab', tag: 'AU', audit: true }
+      ],
+      2: [
+        { code: 'NT252004', name: 'Multivariable Calculus & Diff. Equations', credits: 3, type: 'theory', tag: 'BSC' },
+        { code: 'NT252005', name: 'Applied Science I', credits: 3, type: 'theory', tag: 'BSC' },
+        { code: 'GE252102', name: 'Basic Electronics & Electrical Engg.', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'NT252106', name: 'Engineering Mechanics', credits: 3, type: 'theory', tag: 'ESC' },
+        { code: 'NT252201', name: 'Applied Engineering', credits: 2, type: 'theory', tag: 'PCC' },
+        { code: 'GE252702', name: 'Indian Knowledge System', credits: 2, type: 'theory', tag: 'IKS' },
+        { code: 'NT252006', name: 'Applied Science I Lab', credits: 1, type: 'lab', tag: 'BSC' },
+        { code: 'NT252104', name: 'Workshop Practices', credits: 1, type: 'lab', tag: 'SEC' },
+        { code: 'GE252901', name: 'NSS', credits: 1, type: 'lab', tag: 'CCA' },
+        { code: 'GE252803', name: 'PBL: Engineering Exploration Lab', credits: 1, type: 'lab', tag: 'ELC' },
+        { code: 'GE252602', name: 'Professional Development II', credits: 1, type: 'lab', tag: 'SEC' },
+        { code: 'GE252802', name: 'Do It Yourself I (Audit)', credits: 0, type: 'lab', tag: 'AU', audit: true }
+      ]
+    };
+
+    const SY_CURRICULUM = {
+      CSE: {
+        3: [
+          { code: 'CS253202', name: 'Discrete Mathematics and Statistics', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CS253203', name: 'Data Structures', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CS253204', name: 'Operating System', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CS253703', name: 'Financial Management', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'GE253704', name: 'Universal Human Values II', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'CS253501', name: 'Open Elective I', credits: 4, type: 'theory', tag: 'OE', slot: 'OE1' },
+          { code: 'CS253205', name: 'DS and OS Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE253603', name: 'Professional Development III', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'CS253805', name: 'Do it Yourself III', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CS253806', name: 'PBL: Problem Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CS253401', name: 'MDM I (Multidisciplinary Minor)', credits: 2, type: 'theory', tag: 'MDM', slot: 'MDM1' },
+          { code: 'CS253206', name: 'HMM I / DM I', credits: 2, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ],
+        4: [
+          { code: 'CS254209', name: 'Object Oriented Programming using JAVA', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CS254210', name: 'Computer Architecture and Organization', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CS254211', name: 'Database Management System', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'GE254705', name: 'Modern Indian Language II', credits: 2, type: 'theory', tag: 'AEC' },
+          { code: 'CS254706', name: 'Entrepreneurship Development', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'CS254707', name: 'Environmental & Sustainable Engg.', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'CS254502', name: 'Open Elective II', credits: 2, type: 'theory', tag: 'OE', slot: 'OE2' },
+          { code: 'CS254212', name: 'OOPJ and DBMS Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE254604', name: 'Professional Development IV', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'CS254807', name: 'Do it Yourself IV', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CS254808', name: 'PBL IV: Project Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CS254402', name: 'MDM II (Multidisciplinary Minor)', credits: 3, type: 'theory', tag: 'MDM', slot: 'MDM2' },
+          { code: 'CS254213', name: 'HMM II / DM II', credits: 4, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ]
+      },
+      AIML: {
+        3: [
+          { code: 'AI253202', name: 'Discrete Mathematics & Linear Algebra', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'AI253203', name: 'Data Structures & Algorithms', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'AI253204', name: 'Foundations of AI & Operating Systems', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'AI253703', name: 'Financial Management', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'GE253704', name: 'Universal Human Values II', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'AI253501', name: 'Open Elective I', credits: 4, type: 'theory', tag: 'OE', slot: 'OE1' },
+          { code: 'AI253205', name: 'DSA & AI Foundations Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE253603', name: 'Professional Development III', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'AI253805', name: 'Do it Yourself III', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'AI253806', name: 'PBL: Problem Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'AI253401', name: 'MDM I (Multidisciplinary Minor)', credits: 2, type: 'theory', tag: 'MDM', slot: 'MDM1' },
+          { code: 'AI253206', name: 'HMM I / DM I', credits: 2, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ],
+        4: [
+          { code: 'AI254209', name: 'Machine Learning Fundamentals', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'AI254210', name: 'Database Management Systems', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'AI254211', name: 'Object Oriented Programming (Java/Python)', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'GE254705', name: 'Modern Indian Language II', credits: 2, type: 'theory', tag: 'AEC' },
+          { code: 'AI254706', name: 'Entrepreneurship Development', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'AI254707', name: 'Environmental & Sustainable Engg.', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'AI254502', name: 'Open Elective II', credits: 2, type: 'theory', tag: 'OE', slot: 'OE2' },
+          { code: 'AI254212', name: 'ML & DBMS Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE254604', name: 'Professional Development IV', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'AI254807', name: 'Do it Yourself IV', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'AI254808', name: 'PBL IV: Project Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'AI254402', name: 'MDM II (Multidisciplinary Minor)', credits: 3, type: 'theory', tag: 'MDM', slot: 'MDM2' },
+          { code: 'AI254213', name: 'HMM II / DM II', credits: 4, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ]
+      },
+      ENTC: {
+        3: [
+          { code: 'ET253202', name: 'Electronic Devices & Circuits', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ET253203', name: 'Digital System Design', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ET253204', name: 'Network Analysis & Signals', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ET253703', name: 'Financial Management / Engg. Economics', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'GE253704', name: 'Universal Human Values II', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'ET253501', name: 'Open Elective I', credits: 4, type: 'theory', tag: 'OE', slot: 'OE1' },
+          { code: 'ET253205', name: 'EDC & Digital Design Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE253603', name: 'Professional Development III', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'ET253805', name: 'Do it Yourself III', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ET253806', name: 'PBL: Problem Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ET253401', name: 'MDM I (Multidisciplinary Minor)', credits: 2, type: 'theory', tag: 'MDM', slot: 'MDM1' },
+          { code: 'ET253206', name: 'HMM I / DM I', credits: 2, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ],
+        4: [
+          { code: 'ET254209', name: 'Analog & Digital Communication', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ET254210', name: 'Microcontrollers & Embedded Systems', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ET254211', name: 'Linear Integrated Circuits', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'GE254705', name: 'Modern Indian Language II', credits: 2, type: 'theory', tag: 'AEC' },
+          { code: 'ET254706', name: 'Entrepreneurship Development', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'ET254707', name: 'Environmental & Sustainable Engg.', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'ET254502', name: 'Open Elective II', credits: 2, type: 'theory', tag: 'OE', slot: 'OE2' },
+          { code: 'ET254212', name: 'Communication & Microcontroller Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE254604', name: 'Professional Development IV', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'ET254807', name: 'Do it Yourself IV', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ET254808', name: 'PBL IV: Project Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ET254402', name: 'MDM II (Multidisciplinary Minor)', credits: 2, type: 'theory', tag: 'MDM', slot: 'MDM2' },
+          { code: 'ET254213', name: 'HMM II / DM II', credits: 4, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ]
+      },
+      MECH: {
+        3: [
+          { code: 'ME253202', name: 'Engineering Thermodynamics', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ME253203', name: 'Strength of Materials', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ME253204', name: 'Manufacturing Processes', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ME253703', name: 'Engineering Economics', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'GE253704', name: 'Universal Human Values II', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'ME253501', name: 'Open Elective I', credits: 4, type: 'theory', tag: 'OE', slot: 'OE1' },
+          { code: 'ME253205', name: 'SOM & Manufacturing Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE253603', name: 'Professional Development III', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'ME253805', name: 'Do it Yourself III', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ME253806', name: 'PBL: Problem Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ME253401', name: 'MDM I (Multidisciplinary Minor)', credits: 2, type: 'theory', tag: 'MDM', slot: 'MDM1' },
+          { code: 'ME253206', name: 'HMM I / DM I', credits: 2, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ],
+        4: [
+          { code: 'ME254209', name: 'Fluid Mechanics & Machinery', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ME254210', name: 'Theory of Machines', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'ME254211', name: 'Applied Thermodynamics', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'GE254705', name: 'Modern Indian Language II', credits: 2, type: 'theory', tag: 'AEC' },
+          { code: 'ME254706', name: 'Entrepreneurship Development', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'ME254707', name: 'Environmental & Sustainable Engg.', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'ME254502', name: 'Open Elective II', credits: 2, type: 'theory', tag: 'OE', slot: 'OE2' },
+          { code: 'ME254212', name: 'Fluid Mechanics & TOM Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE254604', name: 'Professional Development IV', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'ME254807', name: 'Do it Yourself IV', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ME254808', name: 'PBL IV: Project Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'ME254402', name: 'MDM II (Multidisciplinary Minor)', credits: 3, type: 'theory', tag: 'MDM', slot: 'MDM2' },
+          { code: 'ME254213', name: 'HMM II / DM II', credits: 4, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ]
+      },
+      CIVIL: {
+        3: [
+          { code: 'CE253202', name: 'Mechanics of Solids', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CE253203', name: 'Concrete Technology', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CE253204', name: 'Surveying', credits: 2, type: 'theory', tag: 'PCC' },
+          { code: 'CE253703', name: 'Engineering Economics', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'GE253704', name: 'Universal Human Values II', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'CE253501', name: 'Open Elective I', credits: 4, type: 'theory', tag: 'OE', slot: 'OE1' },
+          { code: 'CE253205', name: 'MOS & Concrete Tech Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'CE253206', name: 'Surveying Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE253603', name: 'Professional Development III', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'CE253805', name: 'Do it Yourself III', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CE253806', name: 'PBL: Problem Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CE253401', name: 'MDM I (Multidisciplinary Minor)', credits: 2, type: 'theory', tag: 'MDM', slot: 'MDM1' },
+          { code: 'CE253207', name: 'HMM I / DM I', credits: 2, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ],
+        4: [
+          { code: 'CE254209', name: 'Structural Mechanics I', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CE254210', name: 'Building Planning, Const. & Materials', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'CE254211', name: 'Fluid Mechanics', credits: 3, type: 'theory', tag: 'PCC' },
+          { code: 'GE254705', name: 'Modern Indian Language II', credits: 2, type: 'theory', tag: 'AEC' },
+          { code: 'CE254706', name: 'Entrepreneurship Development', credits: 2, type: 'theory', tag: 'HSSM' },
+          { code: 'CE254707', name: 'Environmental & Sustainable Engg.', credits: 2, type: 'theory', tag: 'VEC' },
+          { code: 'CE254502', name: 'Open Elective II', credits: 2, type: 'theory', tag: 'OE', slot: 'OE2' },
+          { code: 'CE254212', name: 'Environmental Engg. & FM Lab', credits: 1, type: 'lab', tag: 'PCC' },
+          { code: 'GE254604', name: 'Professional Development IV', credits: 1, type: 'lab', tag: 'SEC' },
+          { code: 'CE254807', name: 'Do it Yourself IV', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CE254808', name: 'PBL IV: Project Based Learning', credits: 1, type: 'lab', tag: 'ELC' },
+          { code: 'CE254402', name: 'MDM II (Multidisciplinary Minor)', credits: 3, type: 'theory', tag: 'MDM', slot: 'MDM2' },
+          { code: 'CE254213', name: 'HMM II / DM II', credits: 4, type: 'theory', tag: 'TRACK', trackOnly: true }
+        ]
+      }
+    };
+
+    const BRANCH_LABELS = {
+      CSE: 'Computer Science & Engineering',
+      AIML: 'CSE (AI & Machine Learning)',
+      ENTC: 'Electronics & Telecommunication',
+      MECH: 'Mechanical Engineering',
+      CIVIL: 'Civil Engineering'
+    };
+
+    const ROMAN_SEM = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV' };
+
+    // =========================================================================
+    // 2. APPLICATION STATE & PERSISTENCE
+    // =========================================================================
+    let state = {
+      branch: 'CSE',
+      semester: 3,
+      track: 'NONE',
+      targetMode: false,
+      studentMeta: null,
+      marks: {},
+      snapshots: {}
+    };
+
+    let lastResetBackup = null;
+    let animatedDisplay = { sgpa: 0, cgpa: 0, pct: 0 };
+
+    function loadPersistedState() {
+      try {
+        const saved = localStorage.getItem('diems_grade_studio_v3');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.branch = parsed.branch || 'CSE';
+          state.semester = parsed.semester || 3;
+          state.track = parsed.track || 'NONE';
+          state.marks = parsed.marks || {};
+          state.snapshots = parsed.snapshots || {};
+          state.studentMeta = parsed.studentMeta || null;
+        }
+      } catch (e) {
+        console.warn('Storage load skipped', e);
+      }
+    }
+
+    function persistState() {
+      try {
+        localStorage.setItem('diems_grade_studio_v3', JSON.stringify({
+          branch: state.branch,
+          semester: state.semester,
+          track: state.track,
+          marks: state.marks,
+          snapshots: state.snapshots,
+          studentMeta: state.studentMeta
+        }));
+      } catch (e) {
+        console.warn('Storage save skipped', e);
+      }
+    }
+
+    // =========================================================================
+    // 3. DIEMS GRADING & CURRICULUM ENGINE
+    // =========================================================================
+    function getActiveSubjects(branch = state.branch, sem = state.semester, track = state.track) {
+      if (sem === 1 || sem === 2) {
+        const isGroupA = ['CSE', 'AIML', 'ENTC'].includes(branch);
+        const list = isGroupA ? FY_GROUP_A[sem] : FY_GROUP_B[sem];
+        return list.map(sub => {
+          if (sem === 2 && sub.code === 'CS252201' && branch === 'ENTC') {
+            return { ...sub, code: 'ET252201', name: 'Computer Fundamentals' };
+          }
+          if (sem === 2 && sub.code === 'CS252201' && branch !== 'ENTC') {
+            return { ...sub, name: 'IT Workshop' };
+          }
+          return { ...sub };
+        });
+      }
+
+      const rawList = SY_CURRICULUM[branch][sem] || [];
+      return rawList
+        .filter(sub => !(sub.trackOnly && track === 'NONE'))
+        .map(sub => {
+          if (sub.trackOnly) {
+            const label = sem === 3
+              ? (track === 'HMM' ? 'HMM I (Honours)' : 'DM I (Double Minor)')
+              : (track === 'HMM' ? 'HMM II (Honours)' : 'DM II (Double Minor)');
+            return { ...sub, name: label };
+          }
+          return { ...sub };
+        });
+    }
+
+    function getMarkKey(branch, sem, code) {
+      return `${branch}_S${sem}_${code}`;
+    }
+
+    function scoreToGrade(score) {
+      if (score >= 86) return { grade: 'A+', gp: 10 };
+      if (score >= 76) return { grade: 'A', gp: 9 };
+      if (score >= 66) return { grade: 'B+', gp: 8 };
+      if (score >= 56) return { grade: 'B', gp: 7 };
+      if (score >= 46) return { grade: 'C+', gp: 6 };
+      if (score >= 40) return { grade: 'C', gp: 5 };
+      return { grade: 'F', gp: 0 };
+    }
+
+    function evaluateSubject(sub, entry) {
+      if (sub.audit) {
+        const val = entry?.total;
+        const hasVal = val !== null && val !== undefined && val !== '';
+        return {
+          entered: hasVal,
+          scaled100: hasVal ? Number(val) * 2 : null,
+          grade: hasVal ? (Number(val) >= 20 ? 'PP' : 'NP') : 'AU',
+          gp: 0,
+          cp: 0,
+          passed: !hasVal || Number(val) >= 20,
+          reason: hasVal && Number(val) < 20 ? 'Audit < 20/50' : ''
+        };
+      }
+
+      if (sub.type === 'theory') {
+        const hasInt = entry?.int !== null && entry?.int !== undefined && entry?.int !== '';
+        const hasEse = entry?.ese !== null && entry?.ese !== undefined && entry?.ese !== '';
+        if (!hasInt && !hasEse) {
+          return { entered: false, scaled100: null, grade: '—', gp: 0, cp: 0, passed: true, reason: '' };
+        }
+        const intVal = hasInt ? Number(entry.int) : 0;
+        const eseVal = hasEse ? Number(entry.ese) : 0;
+        const total = intVal + eseVal;
+
+        const failInt = hasInt && intVal < 16;
+        const failEse = hasEse && eseVal < 24;
+        const failTot = hasInt && hasEse && total < 40;
+        const passed = !(failInt || failEse || failTot);
+
+        let reason = '';
+        if (failInt) reason = 'Int < 16/40';
+        else if (failEse) reason = 'ESE < 24/60';
+        else if (failTot) reason = 'Total < 40/100';
+
+        const { grade, gp } = passed ? scoreToGrade(total) : { grade: 'F', gp: 0 };
+        return {
+          entered: true,
+          scaled100: total,
+          grade,
+          gp,
+          cp: gp * sub.credits,
+          passed,
+          reason
+        };
+      } else {
+        const hasTot = entry?.total !== null && entry?.total !== undefined && entry?.total !== '';
+        if (!hasTot) {
+          return { entered: false, scaled100: null, grade: '—', gp: 0, cp: 0, passed: true, reason: '' };
+        }
+        const tot50 = Number(entry.total);
+        const scaled100 = Math.min(100, Math.round(tot50 * 2));
+        const passed = tot50 >= 20;
+        const { grade, gp } = passed ? scoreToGrade(scaled100) : { grade: 'F', gp: 0 };
+        return {
+          entered: true,
+          scaled100,
+          grade,
+          gp,
+          cp: gp * sub.credits,
+          passed,
+          reason: passed ? '' : 'Lab < 20/50'
+        };
+      }
+    }
+
+    function getBoundaryHint(sub, evalRes) {
+      if (!evalRes.entered || sub.audit || !evalRes.passed) return null;
+      const s = evalRes.scaled100;
+      const thresholds = [
+        { min: 86, label: 'A+' },
+        { min: 76, label: 'A' },
+        { min: 66, label: 'B+' },
+        { min: 56, label: 'B' },
+        { min: 46, label: 'C+' }
+      ];
+      for (const t of thresholds) {
+        const diff = t.min - s;
+        if (diff > 0 && diff <= 4) {
+          const rawDiff = sub.type === 'lab' ? Math.ceil(diff / 2) : diff;
+          return `+${rawDiff} for ${t.label}`;
+        }
+      }
+      return null;
+    }
+
+    function calculateSemesterStats() {
+      const subjects = getActiveSubjects();
+      let activeCredits = 0;
+      let earnedCredits = 0;
+      let totalCreditPoints = 0;
+      let maxPossibleCredits = 0;
+      let hasBacklog = false;
+
+      subjects.forEach(sub => {
+        if (sub.audit) return;
+        maxPossibleCredits += sub.credits;
+        const key = getMarkKey(state.branch, state.semester, sub.code);
+        const evalRes = evaluateSubject(sub, state.marks[key]);
+        if (evalRes.entered) {
+          activeCredits += sub.credits;
+          totalCreditPoints += evalRes.cp;
+          if (evalRes.passed) {
+            earnedCredits += sub.credits;
+          } else {
+            hasBacklog = true;
+          }
+        }
+      });
+
+      const sgpa = activeCredits > 0 ? (totalCreditPoints / activeCredits) : 0;
+      return {
+        sgpa,
+        activeCredits,
+        earnedCredits,
+        maxPossibleCredits,
+        totalCreditPoints,
+        hasBacklog
+      };
+    }
+
+    function calculateCumulativeCGPA(currentStats) {
+      const semMap = {};
+      Object.values(state.snapshots).forEach(snap => {
+        if (snap.branch === state.branch) {
+          semMap[snap.sem] = { sgpa: snap.sgpa, credits: snap.credits };
+        }
+      });
+
+      if (currentStats.activeCredits > 0) {
+        semMap[state.semester] = {
+          sgpa: currentStats.sgpa,
+          credits: currentStats.activeCredits
+        };
+      }
+
+      let totalWeighted = 0;
+      let totalCredits = 0;
+      Object.values(semMap).forEach(item => {
+        totalWeighted += item.sgpa * item.credits;
+        totalCredits += item.credits;
+      });
+
+      return totalCredits > 0 ? (totalWeighted / totalCredits) : 0;
+    }
+
+    // =========================================================================
+    // 4. TARGET SGPA REVERSE PLANNER
+    // =========================================================================
+    function computeTargetPlan() {
+      const goal = parseFloat(document.getElementById('targetSgpaInput')?.value) || 9.0;
+      const subjects = getActiveSubjects().filter(s => !s.audit);
+      let totalCredits = 0;
+      let lockedCP = 0;
+      const pending = [];
+
+      subjects.forEach(sub => {
+        totalCredits += sub.credits;
+        const key = getMarkKey(state.branch, state.semester, sub.code);
+        const entry = state.marks[key] || {};
+        if (sub.type === 'theory') {
+          const hasInt = entry.int !== null && entry.int !== undefined && entry.int !== '';
+          const hasEse = entry.ese !== null && entry.ese !== undefined && entry.ese !== '';
+          if (hasInt && hasEse) {
+            lockedCP += evaluateSubject(sub, entry).cp;
+          } else {
+            pending.push({ sub, knownInt: hasInt ? Number(entry.int) : null });
+          }
+        } else {
+          const hasTot = entry.total !== null && entry.total !== undefined && entry.total !== '';
+          if (hasTot) {
+            lockedCP += evaluateSubject(sub, entry).cp;
+          } else {
+            pending.push({ sub, knownInt: null });
+          }
+        }
+      });
+
+      const neededCP = Math.ceil(goal * totalCredits - lockedCP - 0.001);
+      const pendingCredits = pending.reduce((acc, p) => acc + p.sub.credits, 0);
+
+      if (pendingCredits === 0) {
+        return { message: 'All subjects already have marks entered. Clear an ESE field to plan ahead.', hints: {} };
+      }
+
+      const avgGPNeeded = neededCP / pendingCredits;
+      if (avgGPNeeded > 10) {
+        return {
+          message: `Goal ${goal.toFixed(2)} is mathematically out of reach (requires ${avgGPNeeded.toFixed(2)} avg GP across remaining ${pendingCredits} credits).`,
+          hints: {}
+        };
+      }
+
+      const targetGP = Math.max(5, Math.min(10, Math.ceil(avgGPNeeded)));
+      const minTotalForGP = { 10: 86, 9: 76, 8: 66, 7: 56, 6: 46, 5: 40 }[targetGP];
+      const hints = {};
+
+      pending.forEach(p => {
+        if (p.sub.type === 'theory') {
+          if (p.knownInt !== null) {
+            const reqEse = Math.max(24, minTotalForGP - p.knownInt);
+            hints[p.sub.code] = reqEse > 60
+              ? `Need >60 ESE (Max 60)`
+              : `Target ESE: ≥ ${reqEse}/60`;
+          } else {
+            hints[p.sub.code] = `Target Total: ≥ ${minTotalForGP}/100`;
+          }
+        } else {
+          const req50 = Math.max(20, Math.ceil(minTotalForGP / 2));
+          hints[p.sub.code] = `Target Total: ≥ ${req50}/50`;
+        }
+      });
+
+      return {
+        message: `To hit ${goal.toFixed(2)} SGPA, aim for Grade Point ${targetGP} (${minTotalForGP}+ / 100) across your ${pending.length} pending subject(s).`,
+        hints
+      };
+    }
+
+    // =========================================================================
+    // 5. MSPM ERP PDF & SCREENSHOT AUTO-FILL PARSER
+    // =========================================================================
+    async function handleFileUpload(event, hintType = 'auto') {
+      const inputEl = event.target;
+      const file = inputEl.files?.[0];
+      inputEl.value = '';
+      if (!file) return;
+
+      showImportBanner(`Reading "${file.name}" on your device...`, 'amber');
+
+      try {
+        let extractedText = '';
+        const isPdf = hintType === 'pdf' || file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+
+        if (isPdf) {
+          extractedText = await extractTextFromPDF(file);
+        } else if (hintType === 'image' || file.type.startsWith('image/')) {
+          extractedText = await extractTextFromImage(file);
+        } else {
+          showImportBanner('Please choose a PDF document or Screenshot image.', 'rose');
+          showToast('Unsupported file type');
+          return;
+        }
+
+        const result = parseMSPMText(extractedText);
+        if (result.matchedCount === 0) {
+          showImportBanner('Could not detect MSPM course codes. Make sure the full marks table is visible.', 'rose');
+          showToast('No matching DIEMS course rows detected');
+        } else {
+          showImportBanner(
+            `Imported ${result.matchedCount} subjects${result.studentName ? ` for ${result.studentName}` : ''} · ${result.trackLabel}`,
+            'emerald'
+          );
+          showToast(`Auto-filled ${result.matchedCount} subjects!`);
+        }
+      } catch (err) {
+        console.error(err);
+        showImportBanner('Failed to read file. Try uploading the original MSPM ERP PDF.', 'rose');
+        showToast('Error reading file');
+      }
+    }
+
+    async function extractTextFromPDF(file) {
+      const arrayBuffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      let fullText = '';
+
+      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+        const page = await pdf.getPage(pageNum);
+        const textContent = await page.getTextContent();
+        const rows = {};
+        textContent.items.forEach(item => {
+          const y = Math.round(item.transform[5] / 4) * 4;
+          if (!rows[y]) rows[y] = [];
+          rows[y].push({ x: item.transform[4], str: item.str });
+        });
+
+        const sortedYs = Object.keys(rows).map(Number).sort((a, b) => b - a);
+        sortedYs.forEach(y => {
+          const line = rows[y]
+            .sort((a, b) => a.x - b.x)
+            .map(i => i.str.trim())
+            .filter(Boolean)
+            .join('  ');
+          fullText += line + '\n';
+        });
+      }
+      return fullText;
+    }
+
+    async function extractTextFromImage(file) {
+      showImportBanner('Running on-device OCR on screenshot (3–6 seconds)...', 'amber');
+      const { data: { text } } = await Tesseract.recognize(file, 'eng');
+      return text;
+    }
+
+    function parseMSPMText(rawText) {
+      const text = rawText.replace(/\r/g, '');
+      const upper = text.toUpperCase();
+
+      const nameMatch = text.match(/Student\s*Name\s*[:\-]+\s*([A-Z\s\.]+)/i);
+      const prnMatch = text.match(/Permanent\s*Reg\.?\s*No\.?\s*\(?PRN\)?\s*[:\-]+\s*([A-Z0-9]+)/i);
+      const studentName = nameMatch ? nameMatch[1].split('\n')[0].trim() : null;
+      const prn = prnMatch ? prnMatch[1].trim() : null;
+
+      let detectedBranch = state.branch;
+      if (/\bAI\s*&?\s*ML\b|\bAIML\b/.test(upper)) detectedBranch = 'AIML';
+      else if (/\bCSE\b|\bCOMPUTER\s+SCIENCE\b/.test(upper)) detectedBranch = 'CSE';
+      else if (/\bE\s*&?\s*TC\b|\bENTC\b|\bELECTRONICS\b/.test(upper)) detectedBranch = 'ENTC';
+      else if (/\bMECH|\bMECHANICAL\b/.test(upper)) detectedBranch = 'MECH';
+      else if (/\bCIVIL\b/.test(upper)) detectedBranch = 'CIVIL';
+
+      let detectedSem = state.semester;
+      if (/SEMESTER[\s\-]*(IV|4)\b/.test(upper)) detectedSem = 4;
+      else if (/SEMESTER[\s\-]*(III|3)\b/.test(upper)) detectedSem = 3;
+      else if (/SEMESTER[\s\-]*(II|2)\b/.test(upper)) detectedSem = 2;
+      else if (/SEMESTER[\s\-]*(I|1)\b/.test(upper)) detectedSem = 1;
+
+      const lines = text.split('\n');
+      const parsedCourses = [];
+      const codeRegex = /\b([A-Z]{2}25\d{4})\b/i;
+
+      lines.forEach(line => {
+        const match = line.match(codeRegex);
+        if (!match) return;
+        const code = match[1].toUpperCase();
+        const afterCode = line.slice(line.indexOf(match[1]) + code.length);
+        const nums = (afterCode.match(/\b\d{1,3}\b/g) || []).map(Number);
+        const titlePart = afterCode.split(/\b\d{1,3}\b/)[0]
+          .replace(/[\|\[\]_\-]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+
+        if (nums.length >= 4) {
+          const [ca1, mse, ca2, ese, total] = nums;
+          parsedCourses.push({ code, title: titlePart, ca1, mse, ca2, ese, total: total ?? (ca1 + mse + ca2 + ese) });
+        }
+      });
+
+      if (parsedCourses.length === 0) {
+        return { matchedCount: 0 };
+      }
+
+      const hasHMM = parsedCourses.some(c => /25[34]206|25[34]213/.test(c.code) && !/SURVEYING/i.test(c.title));
+      const hasDM = parsedCourses.some(c => /25[34]207|25[34]214/.test(c.code));
+      const detectedTrack = hasHMM ? 'HMM' : (hasDM ? 'DM' : 'NONE');
+
+      // Clear previous marks so stale entries from an earlier upload never remain
+      state.marks = {};
+      state.studentMeta = null;
+
+      state.branch = detectedBranch;
+      state.semester = detectedSem;
+      state.track = detectedTrack;
+      state.studentMeta = {
+        name: studentName,
+        prn: prn,
+        exam: `Sem ${ROMAN_SEM[detectedSem]} (${detectedBranch})`
+      };
+
+      const targetSubjects = getActiveSubjects(detectedBranch, detectedSem, detectedTrack);
+      let matchedCount = 0;
+
+      parsedCourses.forEach(pc => {
+        let targetSub = targetSubjects.find(s => s.code === pc.code);
+        if (!targetSub && pc.code.endsWith('501')) targetSub = targetSubjects.find(s => s.slot === 'OE1');
+        if (!targetSub && pc.code.endsWith('401')) targetSub = targetSubjects.find(s => s.slot === 'MDM1');
+        if (!targetSub && pc.code.endsWith('502')) targetSub = targetSubjects.find(s => s.slot === 'OE2');
+        if (!targetSub && pc.code.endsWith('402')) targetSub = targetSubjects.find(s => s.slot === 'MDM2');
+        if (!targetSub) {
+          const cleanParsedName = pc.title.toLowerCase();
+          targetSub = targetSubjects.find(s =>
+            cleanParsedName.length > 5 && s.name.toLowerCase().includes(cleanParsedName.slice(0, 12))
+          );
+        }
+
+        if (targetSub) {
+          const key = getMarkKey(detectedBranch, detectedSem, targetSub.code);
+          if (targetSub.type === 'theory') {
+            const internalSum = Math.min(40, pc.ca1 + pc.mse + pc.ca2);
+            const eseVal = Math.min(60, pc.ese);
+            state.marks[key] = {
+              int: internalSum,
+              ese: eseVal,
+              customName: (targetSub.slot && pc.title.length > 2) ? `${pc.title} (${targetSub.slot})` : undefined,
+              customCode: pc.code !== targetSub.code ? pc.code : undefined,
+              flash: true
+            };
+          } else {
+            const labTotal = Math.min(50, pc.total || (pc.ca1 + pc.mse + pc.ca2 + pc.ese));
+            state.marks[key] = {
+              total: labTotal,
+              flash: true
+            };
+          }
+          matchedCount++;
+        }
+      });
+
+      persistState();
+      renderAll(true);
+
+      return {
+        matchedCount,
+        studentName,
+        trackLabel: detectedTrack === 'NONE' ? 'HMM/DM excluded' : `${detectedTrack} active`
+      };
+    }
+
+    function loadSampleResult() {
+      const sampleText = `
+        PROVISIONAL RESULT
+        Student Name:- SYED SHAREQUE YASEEN ANEES MOHIUDDIN
+        Class :- SY CSE
+        SY CSE SEMESTER-III Examination: Winter 2026 Regular
+        Permanent Reg. No. (PRN) :-2526000294
+        CS253202 Discrete Mathematics and Statistics 10 20 10 51 91 PASS
+        ET253501 Digital Electronics 9 9 9 39 66 PASS
+        CS253203 Data Structures 10 18 10 45 83 PASS
+        CS253205 DS and OS Lab 15 0 14 18 47 PASS
+        GE253603 Professional Development III 15 0 15 19 49 PASS
+        GE253704 Universal Human Values II 9 14 9 42 74 PASS
+        CS253204 Operating System 9 19 10 45 83 PASS
+        CS253703 Financial Management 9 15 8 51 83 PASS
+        CS253805 Do it Yourself III 15 0 15 18 48 PASS
+        CS253806 PBL: Problem Based Learning 15 0 15 20 50 PASS
+        ET253401 Basic Electronics and Communication Engineering 8 20 9 48 85 PASS
+      `;
+      const res = parseMSPMText(sampleText);
+      showImportBanner(
+        `Loaded Sample Result: ${res.studentName} · ${res.matchedCount} subjects (${res.trackLabel})`,
+        'emerald'
+      );
+      showToast('Loaded SY CSE Winter 2026 Result (SGPA 8.87)');
+    }
+
+    // =========================================================================
+    // 6. UI RENDERING & SPRING ANIMATIONS
+    // =========================================================================
+    function renderAll(animateEntrance = false) {
+      updateControlPills();
+      renderSavedSnapshots();
+      renderSubjects(animateEntrance);
+      updateHUD();
+    }
+
+    function updateControlPills() {
+      document.querySelectorAll('.branch-btn').forEach(btn => {
+        const active = btn.dataset.branch === state.branch;
+        btn.className = `branch-btn spring-btn py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+          active
+            ? 'bg-white text-slate-950 shadow-xs'
+            : 'text-slate-600 hover:text-slate-950'
+        }`;
+      });
+
+      document.querySelectorAll('.sem-btn').forEach(btn => {
+        const active = Number(btn.dataset.sem) === state.semester;
+        btn.className = `sem-btn spring-btn py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+          active
+            ? 'bg-white text-slate-950 shadow-xs'
+            : 'text-slate-600 hover:text-slate-950'
+        }`;
+      });
+
+      const trackRow = document.getElementById('trackControlRow');
+      if (state.semester === 3 || state.semester === 4) {
+        trackRow.classList.remove('hidden');
+        document.querySelectorAll('.track-btn').forEach(btn => {
+          const active = btn.dataset.track === state.track;
+          btn.className = `track-btn spring-btn px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+            active
+              ? 'bg-white text-slate-950 shadow-xs'
+              : 'text-slate-600 hover:text-slate-950'
+          }`;
+        });
+      } else {
+        trackRow.classList.add('hidden');
+      }
+    }
+
+    function renderSavedSnapshots() {
+      const container = document.getElementById('savedSemChips');
+      const branchSnaps = [1, 2, 3, 4].map(sem => state.snapshots[`${state.branch}_${sem}`]).filter(Boolean);
+
+      if (branchSnaps.length === 0) {
+        container.innerHTML = `<span class="text-xs text-slate-500">No saved semesters for ${state.branch} yet — tap <strong>Save Sem</strong> to include in CGPA.</span>`;
+        return;
+      }
+
+      container.innerHTML = branchSnaps.map(snap => `
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white border border-slate-200 text-xs shadow-2xs">
+          <button onclick="setSemester(${snap.sem})" class="font-semibold text-slate-800 hover:text-emerald-600 cursor-pointer">
+            Sem ${ROMAN_SEM[snap.sem]}: <span class="font-mono text-emerald-600">${snap.sgpa.toFixed(2)}</span>
+          </button>
+          <button onclick="deleteSnapshot('${state.branch}_${snap.sem}')" class="text-slate-400 hover:text-rose-600 ml-0.5 cursor-pointer" title="Remove saved semester">&times;</button>
+        </div>
+      `).join('');
+    }
+
+    function renderSubjects(animateEntrance = false) {
+      const grid = document.getElementById('subjectsGrid');
+      const subjects = getActiveSubjects();
+      const targetPlan = state.targetMode ? computeTargetPlan() : null;
+
+      if (state.targetMode && targetPlan) {
+        document.getElementById('targetSummaryText').textContent = targetPlan.message;
+      }
+
+      grid.innerHTML = subjects.map((sub, idx) => {
+        const key = getMarkKey(state.branch, state.semester, sub.code);
+        const entry = state.marks[key] || {};
+        const evalRes = evaluateSubject(sub, entry);
+        const hint = getBoundaryHint(sub, evalRes);
+        const targetHint = targetPlan?.hints?.[sub.code];
+
+        const displayName = entry.customName || sub.name;
+        const displayCode = entry.customCode || sub.code;
+
+        const gradeColors = {
+          'A+': 'bg-emerald-500/15 text-emerald-800 border-emerald-500/35',
+          'A': 'bg-sky-500/15 text-sky-800 border-sky-500/35',
+          'B+': 'bg-violet-500/15 text-violet-800 border-violet-500/35',
+          'B': 'bg-slate-500/10 text-slate-700 border-slate-400/30',
+          'C+': 'bg-amber-500/15 text-amber-800 border-amber-500/35',
+          'C': 'bg-orange-500/15 text-orange-800 border-orange-500/35',
+          'F': 'bg-rose-500/15 text-rose-700 border-rose-500/35',
+          '—': 'bg-slate-100 text-slate-500 border-slate-200',
+          'AU': 'bg-slate-100 text-slate-500 border-slate-200',
+          'PP': 'bg-emerald-500/15 text-emerald-800 border-emerald-500/35',
+          'NP': 'bg-rose-500/15 text-rose-700 border-rose-500/35'
+        };
+
+        const cardBorder = !evalRes.passed
+          ? 'border-rose-400 bg-rose-50/70'
+          : 'hover:border-slate-300';
+
+        const flashClass = entry.flash ? 'autofill-flash' : '';
+        if (entry.flash) {
+          setTimeout(() => { if (state.marks[key]) state.marks[key].flash = false; }, 1450);
+        }
+
+        const riseClass = animateEntrance ? 'animate-spring-in' : '';
+        const staggerStyle = animateEntrance ? `style="animation-delay: ${Math.min(idx * 35, 360)}ms"` : '';
+
+        const inputsHtml = sub.type === 'theory'
+          ? `
+            <div class="grid grid-cols-12 gap-2 items-center mt-3">
+              <div class="col-span-4">
+                <label class="block text-[9px] font-mono uppercase tracking-wider text-slate-500 mb-1">Internal /40</label>
+                <input type="number" inputmode="numeric" min="0" max="40" placeholder="0–40"
+                  value="${entry.int ?? ''}"
+                  oninput="updateMark('${sub.code}', 'int', this.value, 40)"
+                  class="w-full px-2.5 py-2 rounded-xl font-mono font-semibold text-sm text-center bg-slate-100/90 border border-slate-200 text-slate-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 transition" />
+              </div>
+              <div class="col-span-4">
+                <label class="block text-[9px] font-mono uppercase tracking-wider text-slate-500 mb-1">ESE /60</label>
+                <input type="number" inputmode="numeric" min="0" max="60" placeholder="0–60"
+                  value="${entry.ese ?? ''}"
+                  oninput="updateMark('${sub.code}', 'ese', this.value, 60)"
+                  class="w-full px-2.5 py-2 rounded-xl font-mono font-semibold text-sm text-center bg-slate-100/90 border border-slate-200 text-slate-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 transition" />
+              </div>
+              <div class="col-span-4">
+                <label class="block text-[9px] font-mono uppercase tracking-wider text-slate-500 mb-1">Total /100</label>
+                <div class="w-full px-2 py-2 rounded-xl font-mono font-bold text-sm text-center bg-slate-100/60 border border-slate-200/70 text-slate-800">
+                  ${evalRes.entered ? evalRes.scaled100 : '—'}
+                </div>
+              </div>
+            </div>
+          `
+          : `
+            <div class="grid grid-cols-12 gap-2 items-center mt-3">
+              <div class="col-span-7">
+                <label class="block text-[9px] font-mono uppercase tracking-wider text-slate-500 mb-1">Total Marks /50</label>
+                <input type="number" inputmode="numeric" min="0" max="50" placeholder="0–50"
+                  value="${entry.total ?? ''}"
+                  oninput="updateMark('${sub.code}', 'total', this.value, 50)"
+                  class="w-full px-3 py-2 rounded-xl font-mono font-semibold text-sm text-center bg-slate-100/90 border border-slate-200 text-slate-950 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400 transition" />
+              </div>
+              <div class="col-span-5">
+                <label class="block text-[9px] font-mono uppercase tracking-wider text-slate-500 mb-1">Scaled /100</label>
+                <div class="w-full px-2 py-2 rounded-xl font-mono font-bold text-sm text-center bg-slate-100/60 border border-slate-200/70 text-slate-800">
+                  ${evalRes.entered ? evalRes.scaled100 : '—'}
+                </div>
+              </div>
+            </div>
+          `;
+
+        return `
+          <div id="card_${sub.code}" ${staggerStyle} class="liquid-glass spring-card ${cardBorder} ${flashClass} ${riseClass} rounded-2xl p-4 flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-2.5">
+              <div class="min-w-0">
+                <h4 class="font-bold text-sm sm:text-[15px] text-slate-950 leading-snug truncate" title="${displayName}">${displayName}</h4>
+                <div class="flex flex-wrap items-center gap-1.5 mt-1">
+                  <span class="font-mono text-[11px] text-slate-500">${displayCode}</span>
+                  <span class="text-slate-300">·</span>
+                  <span class="text-[10px] font-mono font-semibold text-slate-500">${sub.tag}</span>
+                  ${hint ? `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800">${hint}</span>` : ''}
+                  ${targetHint ? `<span class="text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-800">${targetHint}</span>` : ''}
+                  ${!evalRes.passed ? `<span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700">${evalRes.reason}</span>` : ''}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="px-2 py-1 rounded-lg font-mono text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200/70">
+                  ${sub.audit ? 'AU' : `${sub.credits} cr`}
+                </span>
+                <span id="badge_${sub.code}" class="w-10 py-1 rounded-lg font-mono text-xs font-bold text-center border ${gradeColors[evalRes.grade] || gradeColors['—']}">
+                  ${evalRes.grade}
+                </span>
+              </div>
+            </div>
+
+            ${inputsHtml}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateMark(code, field, rawVal, maxVal) {
+      const key = getMarkKey(state.branch, state.semester, code);
+      if (!state.marks[key]) state.marks[key] = {};
+
+      if (rawVal === '') {
+        state.marks[key][field] = null;
+      } else {
+        let num = Number(rawVal);
+        if (num < 0) num = 0;
+        if (num > maxVal) num = maxVal;
+        state.marks[key][field] = num;
+      }
+
+      persistState();
+      const activeEl = document.activeElement;
+      const activeId = activeEl?.getAttribute('oninput');
+      const selStart = activeEl?.selectionStart;
+
+      renderSubjects(false);
+      updateHUD();
+
+      if (activeId) {
+        const restored = document.querySelector(`[oninput="${activeId}"]`);
+        if (restored) {
+          restored.focus();
+          if (typeof selStart === 'number') {
+            try { restored.setSelectionRange(selStart, selStart); } catch (_) {}
+          }
+        }
+      }
+    }
+
+    function animateValue(el, start, end, suffix = '', decimals = 2) {
+      const duration = 320;
+      const startTime = performance.now();
+      function step(now) {
+        const t = Math.min((now - startTime) / duration, 1);
+        const ease = 1 - Math.pow(1 - t, 3);
+        const current = start + (end - start) * ease;
+        el.textContent = current.toFixed(decimals) + suffix;
+        if (t < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function updateHUD() {
+      const stats = calculateSemesterStats();
+      const cgpa = calculateCumulativeCGPA(stats);
+      const pct = cgpa * 10;
+
+      document.getElementById('hudSemLabel').textContent = ROMAN_SEM[state.semester];
+
+      animateValue(document.getElementById('hudSgpa'), animatedDisplay.sgpa, stats.sgpa, '', 2);
+      animateValue(document.getElementById('hudCgpa'), animatedDisplay.cgpa, cgpa, '', 2);
+      animateValue(document.getElementById('hudPercent'), animatedDisplay.pct, pct, '%', 1);
+
+      animatedDisplay = { sgpa: stats.sgpa, cgpa, pct };
+
+      document.getElementById('hudCredits').textContent = `${stats.earnedCredits} / ${stats.maxPossibleCredits}`;
+      document.getElementById('creditSummaryBadge').textContent = `${stats.activeCredits > 0 ? stats.activeCredits : stats.maxPossibleCredits} Credits Active`;
+
+      const backlogBadge = document.getElementById('hudBacklogBadge');
+      if (stats.hasBacklog) {
+        backlogBadge.classList.remove('hidden');
+      } else {
+        backlogBadge.classList.add('hidden');
+      }
+    }
+
+    function setBranch(branch) {
+      state.branch = branch;
+      persistState();
+      renderAll(true);
+    }
+
+    function setSemester(sem) {
+      state.semester = sem;
+      persistState();
+      renderAll(true);
+    }
+
+    function setTrack(track) {
+      state.track = track;
+      persistState();
+      renderAll(true);
+    }
+
+    function toggleTargetMode() {
+      state.targetMode = !state.targetMode;
+      const drawer = document.getElementById('targetDrawer');
+      const btn = document.getElementById('targetModeBtn');
+      if (state.targetMode) {
+        drawer.classList.remove('hidden');
+        btn.classList.add('border-violet-400', 'bg-violet-50', 'text-violet-800');
+      } else {
+        drawer.classList.add('hidden');
+        btn.classList.remove('border-violet-400', 'bg-violet-50', 'text-violet-800');
+      }
+      renderSubjects(false);
+    }
+
+    function saveSemesterSnapshot() {
+      const stats = calculateSemesterStats();
+      if (stats.activeCredits === 0) {
+        showToast('Enter marks first before saving this semester');
+        return;
+      }
+      const snapKey = `${state.branch}_${state.semester}`;
+      state.snapshots[snapKey] = {
+        branch: state.branch,
+        sem: state.semester,
+        sgpa: stats.sgpa,
+        credits: stats.activeCredits,
+        earnedCredits: stats.earnedCredits
+      };
+      persistState();
+      renderSavedSnapshots();
+      updateHUD();
+      showToast(`Saved ${state.branch} Sem ${ROMAN_SEM[state.semester]} (${stats.sgpa.toFixed(2)})`);
+    }
+
+    function deleteSnapshot(snapKey) {
+      delete state.snapshots[snapKey];
+      persistState();
+      renderSavedSnapshots();
+      updateHUD();
+      showToast('Removed saved semester');
+    }
+
+    function resetAllMarks(allowUndo = true) {
+      if (allowUndo) {
+        lastResetBackup = {
+          marks: JSON.parse(JSON.stringify(state.marks)),
+          studentMeta: state.studentMeta ? JSON.parse(JSON.stringify(state.studentMeta)) : null
+        };
+      }
+      state.marks = {};
+      state.studentMeta = null;
+      clearImportedMeta();
+      persistState();
+      renderAll(true);
+      showToast('All marks cleared', allowUndo);
+    }
+
+    function undoLastReset() {
+      if (!lastResetBackup) return;
+      state.marks = lastResetBackup.marks;
+      state.studentMeta = lastResetBackup.studentMeta;
+      lastResetBackup = null;
+      persistState();
+      renderAll(true);
+      showToast('Restored previous marks', false);
+    }
+
+    function showImportBanner(msg, color = 'emerald') {
+      const banner = document.getElementById('importStatusBanner');
+      const dot = document.getElementById('importStatusDot');
+      const text = document.getElementById('importStatusText');
+      banner.classList.remove('hidden');
+      text.textContent = msg;
+      dot.className = `w-2 h-2 rounded-full ${
+        color === 'rose' ? 'bg-rose-500' : color === 'amber' ? 'bg-amber-400 animate-ping' : 'bg-emerald-500'
+      }`;
+    }
+
+    function clearImportedMeta() {
+      document.getElementById('importStatusBanner').classList.add('hidden');
+    }
+
+    function showToast(msg, showUndo = false) {
+      const el = document.getElementById('toast');
+      const msgEl = document.getElementById('toastMessage');
+      const undoBtn = document.getElementById('toastUndoBtn');
+      msgEl.textContent = msg;
+      if (showUndo) {
+        undoBtn.classList.remove('hidden');
+      } else {
+        undoBtn.classList.add('hidden');
+      }
+      el.classList.remove('opacity-0', 'translate-y-2');
+      el.style.pointerEvents = 'auto';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        el.style.pointerEvents = 'none';
+      }, showUndo ? 4500 : 2800);
+    }
+
+    // Desktop Drag & Drop on Dropzone
+    const dropzoneEl = document.getElementById('dropzone');
+    ['dragenter', 'dragover'].forEach(evt => {
+      dropzoneEl.addEventListener(evt, e => {
+        e.preventDefault();
+        dropzoneEl.classList.add('border-emerald-400');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+      dropzoneEl.addEventListener(evt, e => {
+        e.preventDefault();
+        dropzoneEl.classList.remove('border-emerald-400');
+      });
+    });
+    dropzoneEl.addEventListener('drop', e => {
+      const file = e.dataTransfer?.files?.[0];
+      if (file) {
+        handleFileUpload({ target: { files: [file], value: '' } }, 'auto');
+      }
+    });
+
+    // =========================================================================
+    // 7. SHAREABLE PNG RESULT CARD GENERATOR (LIGHT PORTFOLIO & DIEMS CREST)
+    // =========================================================================
+    function drawDiemsCrestOnCanvas(ctx, cx, cy, r) {
+      ctx.save();
+      // Golden-Amber Outer Ring
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#f7be2c';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#88281e';
+      ctx.stroke();
+
+      // Inner White Circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.72, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#88281e';
+      ctx.stroke();
+
+      // Quadrant Crosshairs
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r * 0.72);
+      ctx.lineTo(cx, cy + r * 0.72);
+      ctx.moveTo(cx - r * 0.72, cy);
+      ctx.lineTo(cx + r * 0.72, cy);
+      ctx.stroke();
+
+      // Center Fort Circle
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 0.3, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffffff';
+      ctx.fill();
+      ctx.stroke();
+
+      // Fort Silhouette
+      ctx.fillStyle = '#88281e';
+      ctx.fillRect(cx - r * 0.16, cy - r * 0.05, r * 0.32, r * 0.14);
+
+      // Bottom Ribbon
+      ctx.fillStyle = '#88281e';
+      roundRect(ctx, cx - r * 0.9, cy + r * 0.76, r * 1.8, r * 0.28, 6);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 10px Space Grotesk, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('DIEMS · EST. 2009', cx, cy + r * 0.94);
+      ctx.restore();
+    }
+
+    function downloadResultCard() {
+      const canvas = document.getElementById('shareCanvas');
+      const ctx = canvas.getContext('2d');
+      const stats = calculateSemesterStats();
+      const cgpa = calculateCumulativeCGPA(stats);
+      const subjects = getActiveSubjects().filter(s => !s.audit);
+
+      // Light Portfolio Background
+      const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1350);
+      bgGrad.addColorStop(0, '#fbfbfd');
+      bgGrad.addColorStop(1, '#f1f5f9');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, 1080, 1350);
+
+      // Dot-matrix texture
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.15)';
+      for (let x = 36; x < 1080; x += 32) {
+        for (let y = 36; y < 1350; y += 32) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Draw DIEMS Emblem at Top Right
+      drawDiemsCrestOnCanvas(ctx, 945, 136, 56);
+
+      // Mint Pill Badge
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+      roundRect(ctx, 72, 72, 370, 44, 22);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.fillStyle = '#047857';
+      ctx.font = 'bold 18px JetBrains Mono, monospace';
+      ctx.fillText('DIEMS · NEP-2020 GRADE CARD', 96, 100);
+
+      // Branch Title
+      ctx.fillStyle = '#090d16';
+      ctx.font = 'bold 40px Space Grotesk, sans-serif';
+      ctx.fillText(BRANCH_LABELS[state.branch], 72, 172);
+
+      ctx.fillStyle = '#475569';
+      ctx.font = '500 21px Space Grotesk, sans-serif';
+      const subHeader = state.studentMeta?.name
+        ? `${state.studentMeta.name} · Semester ${ROMAN_SEM[state.semester]}`
+        : `MSPM's Deogiri Institute · Semester ${ROMAN_SEM[state.semester]}`;
+      ctx.fillText(subHeader, 72, 212);
+
+      // Frosted Summary Box
+      ctx.fillStyle = '#ffffff';
+      roundRect(ctx, 72, 248, 936, 170, 28);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.1)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // SGPA
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 19px JetBrains Mono, monospace';
+      ctx.fillText(`SEM ${ROMAN_SEM[state.semester]} SGPA`, 115, 302);
+      ctx.fillStyle = '#059669';
+      ctx.font = 'bold 74px JetBrains Mono, monospace';
+      ctx.fillText(stats.sgpa.toFixed(2), 115, 385);
+
+      // CGPA
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 19px JetBrains Mono, monospace';
+      ctx.fillText('CUMULATIVE CGPA', 430, 302);
+      ctx.fillStyle = '#7c3aed';
+      ctx.font = 'bold 64px JetBrains Mono, monospace';
+      ctx.fillText(cgpa.toFixed(2), 430, 381);
+
+      // Credits & %
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 19px JetBrains Mono, monospace';
+      ctx.fillText('CREDITS / %', 745, 302);
+      ctx.fillStyle = '#0284c7';
+      ctx.font = 'bold 42px JetBrains Mono, monospace';
+      ctx.fillText(`${stats.earnedCredits}/${stats.maxPossibleCredits} · ${(cgpa * 10).toFixed(1)}%`, 745, 377);
+
+      // Subject Rows
+      let yPos = 468;
+      subjects.slice(0, 12).forEach(sub => {
+        const key = getMarkKey(state.branch, state.semester, sub.code);
+        const entry = state.marks[key] || {};
+        const evalRes = evaluateSubject(sub, entry);
+        const title = (entry.customName || sub.name).slice(0, 44);
+
+        ctx.fillStyle = '#ffffff';
+        roundRect(ctx, 72, yPos, 936, 56, 16);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.08)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = '600 22px Space Grotesk, sans-serif';
+        ctx.fillText(title, 96, yPos + 35);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '500 20px JetBrains Mono, monospace';
+        ctx.fillText(`${sub.credits} cr`, 730, yPos + 35);
+
+        ctx.fillStyle = '#334155';
+        ctx.fillText(evalRes.entered ? `${evalRes.scaled100}/100` : '—', 820, yPos + 35);
+
+        ctx.fillStyle = evalRes.grade === 'F' ? '#e11d48' : '#059669';
+        ctx.font = 'bold 24px JetBrains Mono, monospace';
+        ctx.fillText(evalRes.grade, 945, yPos + 36);
+
+        yPos += 66;
+      });
+
+      // Footer Attribution
+      ctx.fillStyle = '#475569';
+      ctx.font = '600 20px JetBrains Mono, monospace';
+      ctx.fillText('DIEMS Grade Studio · built by @shareque', 72, 1300);
+
+      const link = document.createElement('a');
+      link.download = `DIEMS_${state.branch}_Sem${ROMAN_SEM[state.semester]}_SGPA_${stats.sgpa.toFixed(2)}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('Downloaded PNG Result Card!');
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    // Boot App
+    loadPersistedState();
+    renderAll(true);
+  </script>
+</body>
+</html>
